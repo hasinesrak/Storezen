@@ -1,0 +1,61 @@
+@model DatabaseStatus
+@{
+    ViewData["Title"] = "Database Status";
+}
+
+<div class="row justify-content-center mt-5">
+    <div class="col-md-7 col-lg-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h4 class="mb-0">Storezen Backend Status</h4>
+                    @if (Model.IsConnected)
+                    {
+                        <span class="badge bg-success fs-6">Connected</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-danger fs-6">Disconnected</span>
+                    }
+                </div>
+
+                <p class="text-muted mb-4">
+                    @(Model.IsConnected
+                        ? "The ASP.NET Core MVC application is connected to the local MySQL database."
+                        : "Could not connect to MySQL. Verify that the database server is running and database.sql has been imported.")
+                </p>
+
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr>
+                            <th class="text-muted fw-normal">Host</th>
+                            <td class="text-end font-monospace">@Model.Host:@Model.Port</td>
+                        </tr>
+                        <tr>
+                            <th class="text-muted fw-normal">Database</th>
+                            <td class="text-end font-monospace">@Model.DatabaseName</td>
+                        </tr>
+                        @if (Model.IsConnected)
+                        {
+                            <tr>
+                                <th class="text-muted fw-normal">MySQL Version</th>
+                                <td class="text-end font-monospace">@Model.ServerVersion</td>
+                            </tr>
+                            <tr>
+                                <th class="text-muted fw-normal">Tables Ready</th>
+                                <td class="text-end fw-semibold">@Model.TableCount</td>
+                            </tr>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+                        {
+                            <tr>
+                                <th class="text-muted fw-normal">Error</th>
+                                <td class="text-end text-danger small">@Model.ErrorMessage</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
