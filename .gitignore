@@ -1,0 +1,34 @@
+# Environment & Secrets
+.env
+.env.*
+appsettings.Development.json
+appsettings.Local.json
+
+# AI / Planning Docs (Excluded per project rules)
+plan.md
+PLAN.md
+agents.md
+AGENTS.md
+
+# Build outputs
+bin/
+obj/
+out/
+publish/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# Logs & Temp files
+*.log
+*.tmp
+*.cache
+Thumbs.db
+.DS_Store
