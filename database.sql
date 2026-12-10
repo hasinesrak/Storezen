@@ -202,4 +202,35 @@ INSERT IGNORE INTO categories (name, description) VALUES
     ('Cases & Protection', 'Phone cases, tempered glass, and lens protectors'),
     ('Power Banks & Batteries', 'Portable power banks and replacement batteries');
 
--- NOTE: AI Chat & AI Analytics tables will be added in a dedicated commit by hasinesrak.
+-- ----------------------------------------------------------------------------
+-- 11. AI Chat & Insights (AI Store Assistant & Stock Analytics - hasinesrak)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ai_chat_sessions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NULL,
+    title VARCHAR(150) NOT NULL DEFAULT 'New Store Chat',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_ai_sessions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS ai_chat_messages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    session_id INT NOT NULL,
+    sender ENUM('User', 'Assistant') NOT NULL,
+    message TEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_ai_messages_session FOREIGN KEY (session_id) REFERENCES ai_chat_sessions(id) ON DELETE CASCADE,
+    INDEX idx_ai_messages_session (session_id, created_at)
+);
+
+CREATE TABLE IF NOT EXISTS ai_insights (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    insight_type ENUM('RestockAdvice', 'ExpiryAction', 'RevenueSummary', 'ReturnInsight') NOT NULL,
+    product_id INT NULL,
+    summary TEXT NOT NULL,
+    is_acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_ai_insights_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
+    INDEX idx_ai_insights_type (insight_type, is_acknowledged)
+);
