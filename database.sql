@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS products (
     sku VARCHAR(50) NOT NULL UNIQUE,
     name VARCHAR(150) NOT NULL,
     brand VARCHAR(80) NULL,
+    image_url VARCHAR(255) NULL,
     cost_price DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
     selling_price DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
     stock_quantity INT NOT NULL DEFAULT 0,
@@ -138,8 +139,11 @@ CREATE TABLE IF NOT EXISTS sales (
     subtotal DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
     discount_amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
     total_amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
-    payment_method ENUM('Cash', 'Card', 'MobileBanking') NOT NULL DEFAULT 'Cash',
-    status ENUM('Completed', 'PartiallyReturned', 'Refunded') NOT NULL DEFAULT 'Completed',
+    currency VARCHAR(10) NOT NULL DEFAULT 'BDT',
+    payment_method ENUM('Cash', 'Card', 'MobileBanking', 'SSLCommerz', 'Stripe') NOT NULL DEFAULT 'Cash',
+    payment_channel VARCHAR(50) NOT NULL DEFAULT 'Cash',
+    payment_status ENUM('Pending', 'Paid', 'Failed', 'Refunded') NOT NULL DEFAULT 'Paid',
+    status ENUM('PendingPayment', 'Completed', 'PartiallyReturned', 'Refunded', 'Cancelled') NOT NULL DEFAULT 'Completed',
     CONSTRAINT fk_sales_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
     CONSTRAINT fk_sales_user FOREIGN KEY (created_by) REFERENCES users(id),
     INDEX idx_sales_date (sale_date)
@@ -234,3 +238,67 @@ CREATE TABLE IF NOT EXISTS ai_insights (
     CONSTRAINT fk_ai_insights_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
     INDEX idx_ai_insights_type (insight_type, is_acknowledged)
 );
+
+-- ----------------------------------------------------------------------------
+-- 12. Payment Transactions (SSLCommerz Sandbox & Stripe Sandbox Ledger)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS payment_transactions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sale_id INT NOT NULL,
+    gateway ENUM('Cash', 'SSLCommerz', 'Stripe') NOT NULL DEFAULT 'Cash',
+    payment_channel VARCHAR(50) NOT NULL DEFAULT 'Cash',
+    currency VARCHAR(10) NOT NULL DEFAULT 'BDT',
+    amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    merchant_tran_id VARCHAR(100) NOT NULL UNIQUE,
+    gateway_session_id VARCHAR(120) NULL,
+    gateway_tran_id VARCHAR(120) NULL,
+    validation_id VARCHAR(120) NULL,
+    status ENUM('Pending', 'Paid', 'Failed', 'Cancelled', 'Refunded') NOT NULL DEFAULT 'Pending',
+    is_sandbox BOOLEAN NOT NULL DEFAULT TRUE,
+    notes VARCHAR(255) NULL,
+    paid_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_payments_sale FOREIGN KEY (sale_id) REFERENCES sales(id) ON DELETE CASCADE,
+    INDEX idx_payments_gateway_status (gateway, status),
+    INDEX idx_payments_created (created_at)
+);
+
+-- ----------------------------------------------------------------------------
+-- Seed: Default Demo Users, Suppliers, Products, Batches & Sample Activity
+-- ----------------------------------------------------------------------------
+INSERT IGNORE INTO users (full_name, email, password_hash, role, is_active) VALUES
+    ('Hasin Esrak', 'admin@storezen.com', 'admin123', 'Admin', TRUE),
+    ('Rima Akter', 'staff@storezen.com', 'staff123', 'Staff', TRUE);
+
+INSERT IGNORE INTO suppliers (id, name, contact_person, phone, email, address) VALUES
+    (1, 'Dhaka Mobile Wholesale Ltd.', 'Kamrul Hasan', '01711-223344', 'sales@dhakamobile.bd', 'Bashundhara City, Dhaka'),
+    (2, 'TechPulse Accessories BD', 'Nusrat Jahan', '01819-556677', 'orders@techpulse.bd', 'Multiplan Center, Elephant Road, Dhaka');
+
+INSERT IGNORE INTO products (id, category_id, sku, name, brand, image_url, cost_price, selling_price, stock_quantity, reorder_level) VALUES
+    (1, 1, 'CHG-ANK-65W', 'Anker 65W GaN Fast Charger', 'Anker', '/images/products/charger.svg', 1850.00, 2650.00, 28, 10),
+    (2, 2, 'CBL-BAS-100W', 'Baseus 100W USB-C Braided Cable (2m)', 'Baseus', '/images/products/cable.svg', 320.00, 580.00, 6, 15),
+    (3, 3, 'AUD-QCY-T13', 'QCY T13 ANC Wireless Earbuds', 'QCY', '/images/products/earbuds.svg', 1450.00, 2150.00, 19, 8),
+    (4, 4, 'CAS-SPG-15P', 'Spigen Ultra Hybrid Case (iPhone 15 Pro)', 'Spigen', '/images/products/case.svg', 950.00, 1650.00, 4, 10),
+    (5, 5, 'PWB-XMI-20K', 'Xiaomi 20000mAh 33W Power Bank', 'Xiaomi', '/images/products/powerbank.svg', 1900.00, 2750.00, 14, 10),
+    (6, 5, 'BAT-SAM-S23', 'Samsung S23 Replacement Battery Pack', 'Samsung OEM', '/images/products/battery.svg', 1200.00, 1950.00, 7, 10);
+
+INSERT IGNORE INTO customers (id, full_name, phone, email, address) VALUES
+    (1, 'Tanvir Ahmed', '01755-102030', 'tanvir@example.com', 'Dhanmondi, Dhaka'),
+    (2, 'Farhana Rahman', '01911-405060', 'farhana@example.com', 'Uttara, Dhaka'),
+    (3, 'Alex Morgan (Intl)', '+1-415-555-0192', 'alex.morgan@example.com', 'San Francisco, USA');
+
+INSERT IGNORE INTO stock_batches (id, product_id, batch_number, quantity_received, quantity_remaining, expiry_date) VALUES
+    (1, 5, 'BCH-PWB-2026A', 20, 14, DATE_ADD(CURDATE(), INTERVAL 18 DAY)),
+    (2, 6, 'BCH-BAT-2026B', 10, 7, DATE_ADD(CURDATE(), INTERVAL -5 DAY)),
+    (3, 1, 'BCH-CHG-2026C', 30, 28, DATE_ADD(CURDATE(), INTERVAL 365 DAY));
+
+INSERT IGNORE INTO stock_alerts (id, product_id, alert_type, message, is_resolved) VALUES
+    (1, 2, 'LowStock', 'Baseus 100W USB-C Braided Cable (2m) stock is 6 (reorder level: 15).', FALSE),
+    (2, 4, 'LowStock', 'Spigen Ultra Hybrid Case (iPhone 15 Pro) stock is 4 (reorder level: 10).', FALSE),
+    (3, 5, 'ExpiringSoon', 'Batch BCH-PWB-2026A for Xiaomi 20000mAh Power Bank expires within 30 days.', FALSE),
+    (4, 6, 'Expired', 'Batch BCH-BAT-2026B for Samsung S23 Replacement Battery Pack has expired.', FALSE);
+
+INSERT IGNORE INTO ai_insights (id, insight_type, product_id, summary, is_acknowledged) VALUES
+    (1, 'RestockAdvice', 2, 'Baseus 100W USB-C Cable is down to 6 units (below reorder level 15). Suggested restock: 25 units.', FALSE),
+    (2, 'ExpiryAction', 5, 'Xiaomi 20000mAh Power Bank batch BCH-PWB-2026A expires in 18 days. Consider a 10% clearance promo.', FALSE),
+    (3, 'RevenueSummary', NULL, 'SSLCommerz (bKash/Rocket) and Stripe Sandbox gateways are configured and ready for POS checkout.', FALSE);
