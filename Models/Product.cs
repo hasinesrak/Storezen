@@ -18,6 +18,9 @@ public class Product
     [StringLength(80)]
     public string? Brand { get; set; }
 
+    [StringLength(255)]
+    public string? ImageUrl { get; set; }
+
     [Range(0, double.MaxValue)]
     public decimal CostPrice { get; set; }
 
