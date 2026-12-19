@@ -1,56 +1,199 @@
-@model DatabaseStatus
+@using System.Text.Json
+@model DashboardViewModel
 @{
-    ViewData["Title"] = "Database Status";
+    ViewData["Title"] = "Executive Dashboard";
+    var chartLabels = JsonSerializer.Serialize(Model.Last7DaysTrend.Select(x => x.DateLabel));
+    var chartRevenue = JsonSerializer.Serialize(Model.Last7DaysTrend.Select(x => x.Revenue));
+    var chartProfit = JsonSerializer.Serialize(Model.Last7DaysTrend.Select(x => x.Profit));
 }
 
-<div class="row justify-content-center mt-5">
-    <div class="col-md-7 col-lg-6">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <h4 class="mb-0">Storezen Backend Status</h4>
-                    @if (Model.IsConnected)
-                    {
-                        <span class="badge bg-success fs-6">Connected</span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-danger fs-6">Disconnected</span>
-                    }
+@if (!Model.DatabaseStatus.IsConnected)
+{
+    <div class="alert alert-danger mb-4">
+        <strong><i class="ph ph-warning"></i> MySQL Database Not Connected:</strong> @Model.DatabaseStatus.ErrorMessage
+        <br />
+        <small>Start MySQL on <code>@Model.DatabaseStatus.Host:@Model.DatabaseStatus.Port</code> and import <code>database.sql</code>, then refresh.</small>
+    </div>
+}
+
+<!-- Row 1: Enterprise KPI Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6 col-xl-3">
+        <div class="sz-card sz-kpi">
+            <div class="sz-kpi-top">
+                <div class="sz-kpi-label">Net Revenue</div>
+                <span class="sz-kpi-icon bg-primary-subtle text-primary"><i class="ph ph-currency-circle-dollar"></i></span>
+            </div>
+            <div class="sz-kpi-value tabular-nums">BDT @Model.TotalNetRevenue.ToString("N0")</div>
+            <div class="sz-kpi-sub">Today: <strong class="text-dark">BDT @Model.TodayRevenue.ToString("N0")</strong></div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="sz-card sz-kpi">
+            <div class="sz-kpi-top">
+                <div class="sz-kpi-label">Gross Profit</div>
+                <span class="sz-kpi-icon bg-success-subtle text-success"><i class="ph ph-trend-up"></i></span>
+            </div>
+            <div class="sz-kpi-value tabular-nums text-success">BDT @Model.TotalGrossProfit.ToString("N0")</div>
+            <div class="sz-kpi-sub">Margin: <strong class="text-dark">@Model.ProfitMarginPercent.ToString("0.0")%</strong> (@Model.TotalPaidOrders paid)</div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="sz-card sz-kpi">
+            <div class="sz-kpi-top">
+                <div class="sz-kpi-label">Active Catalog</div>
+                <span class="sz-kpi-icon bg-info-subtle text-info-emphasis"><i class="ph ph-device-mobile"></i></span>
+            </div>
+            <div class="sz-kpi-value tabular-nums">@Model.TotalProducts <span class="fs-6 fw-normal text-muted">SKUs</span></div>
+            <div class="sz-kpi-sub">
+                <span class="text-danger fw-semibold">@Model.LowStockCount Low</span> &bull;
+                <span class="text-warning-emphasis fw-semibold">@Model.ExpiringSoonCount Expiring</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="sz-card sz-kpi">
+            <div class="sz-kpi-top">
+                <div class="sz-kpi-label">Open Stock Alerts</div>
+                <span class="sz-kpi-icon bg-danger-subtle text-danger"><i class="ph ph-bell-ringing"></i></span>
+            </div>
+            <div class="sz-kpi-value tabular-nums @(Model.OpenAlertsCount > 0 ? "text-danger" : "text-success")">
+                @Model.OpenAlertsCount
+            </div>
+            <div class="sz-kpi-sub">
+                <a asp-controller="Stock" asp-action="Alerts" class="text-decoration-none">Review alerts &rarr;</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Row 2: Interactive Enterprise Analytics Charts -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <div class="sz-card h-100">
+            <div class="sz-card-header">
+                <span class="d-inline-flex align-items-center gap-2">
+                    <i class="ph ph-chart-bar text-primary"></i> Revenue &amp; Profit Trend (Last 7 Days)
+                </span>
+                <a asp-controller="Reports" asp-action="Index" class="btn btn-sm btn-outline-secondary">Full Report</a>
+            </div>
+            <div class="p-3" style="height: 270px;">
+                <canvas id="revenueProfitChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="sz-card h-100">
+            <div class="sz-card-header">
+                <span class="d-inline-flex align-items-center gap-2">
+                    <i class="ph ph-chart-donut text-primary"></i> Payment Channel Mix
+                </span>
+                <a asp-controller="Payments" asp-action="Index" class="small text-decoration-none">Ledger</a>
+            </div>
+            <div class="p-3 d-flex flex-column justify-content-between" style="height: 270px;">
+                <div style="height: 175px; position: relative;">
+                    <canvas id="gatewayMixChart"></canvas>
                 </div>
+                <div class="d-flex justify-content-around text-center small pt-2 border-top">
+                    <div>
+                        <span class="badge badge-bkash">SSLCommerz</span>
+                        <div class="fw-bold tabular-nums mt-1">BDT @Model.SslCommerzTotalBdt.ToString("N0")</div>
+                    </div>
+                    <div>
+                        <span class="badge badge-stripe">Stripe</span>
+                        <div class="fw-bold tabular-nums mt-1">BDT @Model.StripeTotalBdt.ToString("N0")</div>
+                    </div>
+                    <div>
+                        <span class="badge badge-cash">Cash</span>
+                        <div class="fw-bold tabular-nums mt-1">BDT @Model.CashTotalBdt.ToString("N0")</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
-                <p class="text-muted mb-4">
-                    @(Model.IsConnected
-                        ? "The ASP.NET Core MVC application is connected to the local MySQL database."
-                        : "Could not connect to MySQL. Verify that the database server is running and database.sql has been imported.")
-                </p>
-
-                <table class="table table-sm mb-0">
+<!-- Row 3: Urgent Alerts & Recent Sales -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="sz-card h-100">
+            <div class="sz-card-header">
+                <span class="d-inline-flex align-items-center gap-2"><i class="ph ph-warning-circle text-danger"></i> Urgent Stock &amp; Expiry Alerts</span>
+                <a asp-controller="Stock" asp-action="Alerts" class="small text-decoration-none">View All</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-enterprise">
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>Alert Message</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        <tr>
-                            <th class="text-muted fw-normal">Host</th>
-                            <td class="text-end font-monospace">@Model.Host:@Model.Port</td>
-                        </tr>
-                        <tr>
-                            <th class="text-muted fw-normal">Database</th>
-                            <td class="text-end font-monospace">@Model.DatabaseName</td>
-                        </tr>
-                        @if (Model.IsConnected)
+                        @if (Model.UrgentAlerts.Count == 0)
                         {
+                            <tr><td colspan="3" class="text-center text-muted py-4">No unresolved alerts.</td></tr>
+                        }
+                        @foreach (var alert in Model.UrgentAlerts)
+                        {
+                            var badgeClass = alert.AlertType is StockAlertType.OutOfStock or StockAlertType.Expired
+                                ? "bg-danger"
+                                : "bg-warning text-dark";
                             <tr>
-                                <th class="text-muted fw-normal">MySQL Version</th>
-                                <td class="text-end font-monospace">@Model.ServerVersion</td>
-                            </tr>
-                            <tr>
-                                <th class="text-muted fw-normal">Tables Ready</th>
-                                <td class="text-end fw-semibold">@Model.TableCount</td>
+                                <td><span class="badge @badgeClass">@alert.AlertType</span></td>
+                                <td class="small">@alert.Message</td>
+                                <td class="text-end">
+                                    <a asp-controller="Purchases" asp-action="Create" asp-route-productId="@alert.ProductId" class="btn btn-outline-primary btn-sm py-0">Restock</a>
+                                </td>
                             </tr>
                         }
-                        else if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="sz-card h-100">
+            <div class="sz-card-header">
+                <span class="d-inline-flex align-items-center gap-2"><i class="ph ph-receipt text-primary"></i> Recent Sales &amp; Invoices</span>
+                <a asp-controller="Sales" asp-action="Index" class="small text-decoration-none">All Sales</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-enterprise">
+                    <thead>
+                        <tr>
+                            <th>Invoice</th>
+                            <th>Channel</th>
+                            <th class="text-end">Total</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.RecentSales.Count == 0)
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-4">No sales recorded yet. Create your first POS sale!</td></tr>
+                        }
+                        @foreach (var sale in Model.RecentSales)
                         {
                             <tr>
-                                <th class="text-muted fw-normal">Error</th>
-                                <td class="text-end text-danger small">@Model.ErrorMessage</td>
+                                <td>
+                                    <a asp-controller="Sales" asp-action="Invoice" asp-route-id="@sale.Id" class="fw-semibold text-decoration-none">
+                                        @sale.InvoiceNumber
+                                    </a>
+                                    <div class="small text-muted">@(sale.Customer?.FullName ?? "Walk-in")</div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-dark border">@sale.PaymentChannel</span>
+                                </td>
+                                <td class="text-end tabular-nums fw-semibold">BDT @sale.TotalAmount.ToString("N0")</td>
+                                <td>
+                                    <span class="badge @(sale.PaymentStatus == PaymentStatus.Paid ? "bg-success" : "bg-warning text-dark")">
+                                        @sale.PaymentStatus
+                                    </span>
+                                </td>
                             </tr>
                         }
                     </tbody>
@@ -59,3 +202,133 @@
         </div>
     </div>
 </div>
+
+<!-- Row 4: Quick Operations & AI Store Insights -->
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="sz-card h-100">
+            <div class="sz-card-header">
+                <span class="d-inline-flex align-items-center gap-2"><i class="ph ph-lightning text-warning-emphasis"></i> Quick Operations</span>
+                <span class="badge @(Model.DatabaseStatus.IsConnected ? "bg-success" : "bg-danger")">
+                    DB @(Model.DatabaseStatus.IsConnected ? "Online" : "Offline")
+                </span>
+            </div>
+            <div class="p-3 d-grid gap-2">
+                <a asp-controller="Sales" asp-action="Create" class="btn btn-primary btn-sm text-start d-flex align-items-center gap-2">
+                    <i class="ph ph-shopping-cart-simple"></i> New POS Sale (bKash / Rocket / Stripe)
+                </a>
+                <a asp-controller="Purchases" asp-action="Create" class="btn btn-outline-dark btn-sm text-start d-flex align-items-center gap-2">
+                    <i class="ph ph-package"></i> Record Supplier Purchase &amp; Batch
+                </a>
+                <a asp-controller="Stock" asp-action="Restock" class="btn btn-outline-secondary btn-sm text-start d-flex align-items-center gap-2">
+                    <i class="ph ph-chart-line-up"></i> View Restock Analysis
+                </a>
+                <a asp-controller="AiAssistant" asp-action="Index" class="btn btn-outline-primary btn-sm text-start d-flex align-items-center gap-2">
+                    <i class="ph ph-sparkle"></i> Ask AI Store Assistant
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="sz-card h-100">
+            <div class="sz-card-header">
+                <span class="d-inline-flex align-items-center gap-2"><i class="ph ph-sparkle text-primary"></i> AI Store Insights</span>
+                <a asp-controller="AiAssistant" asp-action="Index" class="btn btn-sm btn-outline-primary">Open AI Chat</a>
+            </div>
+            <div class="p-3">
+                @if (Model.ActiveInsights.Count == 0)
+                {
+                    <p class="text-muted mb-0 small">No active AI insights right now.</p>
+                }
+                else
+                {
+                    <div class="row g-2">
+                        @foreach (var insight in Model.ActiveInsights)
+                        {
+                            <div class="col-md-6">
+                                <div class="p-2 px-3 border rounded bg-light h-100">
+                                    <span class="badge bg-primary-subtle text-primary-emphasis mb-1">@insight.InsightType</span>
+                                    <div class="small">@insight.Summary</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            const labels = @Html.Raw(chartLabels);
+            const revenueData = @Html.Raw(chartRevenue);
+            const profitData = @Html.Raw(chartProfit);
+
+            new Chart(document.getElementById('revenueProfitChart'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Revenue (BDT)',
+                            data: revenueData,
+                            backgroundColor: '#D93E0A',
+                            borderRadius: 6,
+                            maxBarThickness: 32
+                        },
+                        {
+                            label: 'Gross Profit (BDT)',
+                            data: profitData,
+                            backgroundColor: '#0F0F10',
+                            borderRadius: 6,
+                            maxBarThickness: 32
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', align: 'end', labels: { boxWidth: 12, usePointStyle: true } }
+                    },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { beginAtZero: true, grid: { color: '#ECECE8' } }
+                    }
+                }
+            });
+
+            const sslVal = @Model.SslCommerzTotalBdt.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            const stripeVal = @Model.StripeTotalBdt.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            const cashVal = @Model.CashTotalBdt.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            const hasAny = (sslVal + stripeVal + cashVal) > 0;
+
+            new Chart(document.getElementById('gatewayMixChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['SSLCommerz (bKash/Rocket)', 'Stripe (International)', 'Cash POS'],
+                    datasets: [{
+                        data: hasAny ? [sslVal, stripeVal, cashVal] : [1, 1, 1],
+                        backgroundColor: hasAny
+                            ? ['#FF5A1F', '#0F0F10', '#15803D']
+                            : ['#E3E3DF', '#D6D6D2', '#F4F4F2'],
+                        borderWidth: 0,
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '66%',
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        })();
+    </script>
+}
