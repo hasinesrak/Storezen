@@ -1,0 +1,72 @@
+@model Storezen.Data.DatabaseStatus
+@{
+    ViewData["Title"] = "System & Database Health";
+}
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="sz-card">
+            <div class="sz-card-header">
+                <span>MySQL Database Connection</span>
+                <span class="badge @(Model.IsConnected ? "bg-success" : "bg-danger")">
+                    @(Model.IsConnected ? "Connected" : "Disconnected")
+                </span>
+            </div>
+            <div class="p-3">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr><th class="text-muted fw-normal">Host</th><td class="text-end font-monospace">@Model.Host:@Model.Port</td></tr>
+                        <tr><th class="text-muted fw-normal">Database</th><td class="text-end font-monospace">@Model.DatabaseName</td></tr>
+                        @if (Model.IsConnected)
+                        {
+                            <tr><th class="text-muted fw-normal">MySQL Version</th><td class="text-end font-monospace">@Model.ServerVersion</td></tr>
+                            <tr><th class="text-muted fw-normal">Tables Ready</th><td class="text-end fw-semibold">@Model.TableCount</td></tr>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+                        {
+                            <tr><th class="text-muted fw-normal">Error</th><td class="text-end text-danger small">@Model.ErrorMessage</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="sz-card">
+            <div class="sz-card-header">
+                <span>Payment Gateways (Sandbox Configuration)</span>
+                <span class="badge bg-warning text-dark">SANDBOX</span>
+            </div>
+            <div class="p-3">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr>
+                            <th class="text-muted fw-normal">SSLCommerz (bKash, Rocket, Nagad)</th>
+                            <td class="text-end">
+                                <span class="badge @((bool)ViewBag.SslCommerzLive ? "bg-success" : "bg-danger")">
+                                    @((bool)ViewBag.SslCommerzLive ? "Connected (SSLCommerz Sandbox)" : "Not Configured (.env)")
+                                </span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="text-muted fw-normal">Stripe (International Cards)</th>
+                            <td class="text-end">
+                                <span class="badge @((bool)ViewBag.StripeLive ? "bg-success" : "bg-danger")">
+                                    @((bool)ViewBag.StripeLive ? "Connected (Stripe Test Mode)" : "Not Configured (.env)")
+                                </span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="text-muted fw-normal">USD Exchange Rate (for Stripe)</th>
+                            <td class="text-end font-monospace">1 USD = @ViewBag.UsdRate BDT</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="alert alert-light border mt-3 mb-0 small">
+                    To switch from the built-in Sandbox Simulator to live hosted SSLCommerz / Stripe Sandbox pages, copy <code>.env.example</code> to <code>.env</code> and add your sandbox keys.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
