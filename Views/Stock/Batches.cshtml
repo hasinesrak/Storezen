@@ -1,0 +1,60 @@
+@model List<StockBatch>
+@{
+    ViewData["Title"] = "Expiry Stock Batches";
+    var today = DateOnly.FromDateTime(DateTime.Today);
+}
+
+<div class="sz-card">
+    <div class="sz-card-header">
+        <span>Batch-Level Expiry &amp; Warranty Tracking (@Model.Count batches)</span>
+        <a asp-controller="Purchases" asp-action="Create" class="btn btn-primary btn-sm">+ Receive New Batch</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-enterprise">
+            <thead>
+                <tr>
+                    <th>Batch #</th>
+                    <th>Product</th>
+                    <th class="text-end">Received</th>
+                    <th class="text-end">Remaining</th>
+                    <th>Expiry / Warranty Date</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var b in Model)
+                {
+                    var daysLeft = b.ExpiryDate.HasValue ? b.ExpiryDate.Value.DayNumber - today.DayNumber : 9999;
+                    <tr>
+                        <td class="font-monospace small fw-semibold">@b.BatchNumber</td>
+                        <td>
+                            <div class="fw-semibold">@b.Product?.Name</div>
+                            <small class="text-muted">@b.Product?.Sku</small>
+                        </td>
+                        <td class="text-end tabular-nums">@b.QuantityReceived</td>
+                        <td class="text-end tabular-nums fw-bold">@b.QuantityRemaining</td>
+                        <td class="font-monospace small">@(b.ExpiryDate?.ToString("yyyy-MM-dd") ?? "No Expiry")</td>
+                        <td>
+                            @if (b.QuantityRemaining == 0)
+                            {
+                                <span class="badge bg-secondary">Depleted</span>
+                            }
+                            else if (daysLeft < 0)
+                            {
+                                <span class="badge bg-danger">Expired (@Math.Abs(daysLeft)d ago)</span>
+                            }
+                            else if (daysLeft <= 30)
+                            {
+                                <span class="badge bg-warning text-dark">Expiring in @daysLeft d</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success-subtle text-success-emphasis">Valid</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

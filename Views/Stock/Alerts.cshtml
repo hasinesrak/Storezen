@@ -1,0 +1,60 @@
+@model List<StockAlert>
+@{
+    ViewData["Title"] = "Low Stock & Expiry Alerts";
+}
+
+<div class="sz-card">
+    <div class="sz-card-header">
+        <span>Automated Stock &amp; Expiry Notifications (@Model.Count(a => !a.IsResolved) open)</span>
+        <form asp-action="RefreshAlerts" method="post" class="d-inline">
+            <button type="submit" class="btn btn-dark btn-sm">Scan &amp; Refresh Alerts</button>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-enterprise">
+            <thead>
+                <tr>
+                    <th>Type</th>
+                    <th>Product</th>
+                    <th>Message</th>
+                    <th>Created</th>
+                    <th>Status</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">No alerts recorded.</td></tr>
+                }
+                @foreach (var a in Model)
+                {
+                    var badge = a.AlertType is StockAlertType.OutOfStock or StockAlertType.Expired
+                        ? "bg-danger"
+                        : "bg-warning text-dark";
+                    <tr class="@(a.IsResolved ? "opacity-50" : "")">
+                        <td><span class="badge @badge">@a.AlertType</span></td>
+                        <td class="small fw-semibold">@a.Product?.Name</td>
+                        <td class="small">@a.Message</td>
+                        <td class="small text-muted">@a.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>
+                            <span class="badge @(a.IsResolved ? "bg-success" : "bg-secondary")">
+                                @(a.IsResolved ? "Resolved" : "Open")
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            @if (!a.IsResolved)
+                            {
+                                <a asp-controller="Purchases" asp-action="Create" asp-route-productId="@a.ProductId"
+                                   class="btn btn-outline-primary btn-sm py-0">Order</a>
+                                <form asp-action="ResolveAlert" asp-route-id="@a.Id" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-outline-success btn-sm py-0">Resolve</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
