@@ -1,0 +1,53 @@
+@model List<Category>
+@{
+    ViewData["Title"] = "Categories";
+}
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="sz-card">
+            <div class="sz-card-header"><span>Accessory Categories (@Model.Count)</span></div>
+            <div class="table-responsive">
+                <table class="table table-enterprise">
+                    <thead>
+                        <tr><th>Name</th><th>Description</th><th class="text-end">Action</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in Model)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@c.Name</td>
+                                <td class="text-muted small">@c.Description</td>
+                                <td class="text-end">
+                                    <form asp-action="Delete" asp-route-id="@c.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Delete this category?');">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm py-0">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="sz-card">
+            <div class="sz-card-header"><span>Add New Category</span></div>
+            <div class="p-3">
+                <form asp-action="Create" method="post">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Category Name</label>
+                        <input name="Name" class="form-control form-control-sm" placeholder="e.g. Smartwatches" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Description</label>
+                        <textarea name="Description" class="form-control form-control-sm" rows="2"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Save Category</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
