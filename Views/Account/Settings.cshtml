@@ -1,0 +1,96 @@
+@model UserSettingsViewModel
+@{
+    ViewData["Title"] = "User Settings";
+}
+
+<div class="row g-3">
+    <!-- Profile Settings -->
+    <div class="col-lg-6">
+        <div class="sz-card h-100">
+            <div class="sz-card-header">
+                <span class="d-inline-flex align-items-center gap-2"><i class="ph ph-user-circle text-primary"></i> Account Profile</span>
+                <span class="badge bg-dark">@Model.Role</span>
+            </div>
+            <div class="p-4">
+                <form asp-action="UpdateProfile" method="post">
+                    <input type="hidden" asp-for="UserId" />
+                    <div class="mb-3">
+                        <label asp-for="FullName" class="form-label small fw-semibold">Full Name</label>
+                        <input asp-for="FullName" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label small fw-semibold">Email Address</label>
+                        <input asp-for="Email" type="email" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Assigned Role</label>
+                        <input value="@Model.Role" class="form-control bg-light" readonly />
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold">Save Profile Changes</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Security / Change Password -->
+    <div class="col-lg-6">
+        <div class="sz-card h-100">
+            <div class="sz-card-header">
+                <span class="d-inline-flex align-items-center gap-2"><i class="ph ph-lock-key text-primary"></i> Security &amp; Password</span>
+            </div>
+            <div class="p-4">
+                <form asp-action="ChangePassword" method="post">
+                    <input type="hidden" asp-for="UserId" />
+                    <div class="mb-3">
+                        <label asp-for="CurrentPassword" class="form-label small fw-semibold">Current Password</label>
+                        <input asp-for="CurrentPassword" type="password" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewPassword" class="form-label small fw-semibold">New Password</label>
+                        <input asp-for="NewPassword" type="password" class="form-control" required />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="ConfirmPassword" class="form-label small fw-semibold">Confirm New Password</label>
+                        <input asp-for="ConfirmPassword" type="password" class="form-control" required />
+                    </div>
+                    <button type="submit" class="btn btn-dark btn-sm px-4 fw-semibold">Update Password</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Store & Payment Preferences -->
+    <div class="col-12">
+        <div class="sz-card">
+            <div class="sz-card-header">
+                <span class="d-inline-flex align-items-center gap-2"><i class="ph ph-sliders text-primary"></i> Store &amp; Payment Configuration</span>
+                <a asp-controller="Home" asp-action="SystemHealth" class="btn btn-outline-secondary btn-sm">System Diagnostics</a>
+            </div>
+            <div class="p-4">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="p-3 rounded border bg-light">
+                            <div class="small text-muted">Primary Store Currency</div>
+                            <div class="fw-bold fs-6 mt-1">BDT (Bangladeshi Taka)</div>
+                            <small class="text-muted">Dhaka, Bangladesh Retail Operations</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 rounded border bg-light">
+                            <div class="small text-muted">Local Mobile Gateway</div>
+                            <div class="fw-bold fs-6 mt-1">SSLCommerz (bKash, Rocket, Nagad)</div>
+                            <small class="text-success fw-semibold">Enabled &bull; BDT Settlement</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 rounded border bg-light">
+                            <div class="small text-muted">International Gateway</div>
+                            <div class="fw-bold fs-6 mt-1">Stripe (USD Cards)</div>
+                            <small class="text-muted">Rate: 1 USD = @Model.UsdExchangeRate BDT</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
