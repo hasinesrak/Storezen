@@ -1,0 +1,85 @@
+@model List<PaymentTransaction>
+@{
+    ViewData["Title"] = "Payment Transactions Ledger";
+}
+
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <div class="sz-card p-3 d-flex justify-content-between align-items-center">
+            <div>
+                <div class="fw-semibold">SSLCommerz (Local: bKash, Rocket, Nagad)</div>
+                <small class="text-muted">Currency: BDT &bull; Domestic Mobile Banking &amp; Cards</small>
+            </div>
+            <span class="badge bg-success-subtle text-success-emphasis">Active</span>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="sz-card p-3 d-flex justify-content-between align-items-center">
+            <div>
+                <div class="fw-semibold">Stripe (International Cards)</div>
+                <small class="text-muted">Currency: USD &bull; Cross-border Card Processing</small>
+            </div>
+            <span class="badge bg-success-subtle text-success-emphasis">Active</span>
+        </div>
+    </div>
+</div>
+
+<div class="sz-card">
+    <div class="sz-card-header">
+        <span>All Gateway Transactions (@Model.Count)</span>
+        <a asp-controller="Sales" asp-action="Create" class="btn btn-primary btn-sm">+ Test New Payment</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-enterprise">
+            <thead>
+                <tr>
+                    <th>Merchant Ref</th>
+                    <th>Invoice</th>
+                    <th>Gateway &amp; Channel</th>
+                    <th class="text-end">Amount</th>
+                    <th>Gateway Tx ID</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">No payment transactions yet.</td></tr>
+                }
+                @foreach (var tx in Model)
+                {
+                    var gwBadge = tx.PaymentChannel switch
+                    {
+                        "bKash" => "badge-bkash",
+                        "Rocket" => "badge-rocket",
+                        "InternationalCard" => "badge-stripe",
+                        _ => "badge-cash"
+                    };
+                    var stBadge = tx.Status switch
+                    {
+                        PaymentTransactionStatus.Paid => "bg-success",
+                        PaymentTransactionStatus.Failed => "bg-danger",
+                        PaymentTransactionStatus.Cancelled => "bg-secondary",
+                        _ => "bg-warning text-dark"
+                    };
+                    <tr>
+                        <td class="font-monospace small">@tx.MerchantTranId</td>
+                        <td>
+                            <a asp-controller="Sales" asp-action="Invoice" asp-route-id="@tx.SaleId" class="fw-semibold text-decoration-none">
+                                @tx.InvoiceNumber
+                            </a>
+                        </td>
+                        <td>
+                            <span class="badge @gwBadge">@tx.Gateway / @tx.PaymentChannel</span>
+                        </td>
+                        <td class="text-end tabular-nums fw-semibold">@tx.Currency @tx.Amount.ToString("N2")</td>
+                        <td class="font-monospace small text-muted">@(tx.GatewayTranId ?? "—")</td>
+                        <td><span class="badge @stBadge">@tx.Status</span></td>
+                        <td class="small text-muted">@tx.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
