@@ -1,0 +1,125 @@
+@model LoginViewModel
+@{
+    Layout = null;
+    var returnUrl = ViewBag.ReturnUrl as string;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign In — Storezen Enterprise</title>
+    <link rel="icon" type="image/png" href="~/images/storezen-icon.png?v=2" />
+    <link rel="shortcut icon" href="~/favicon.ico?v=2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://unpkg.com/@@phosphor-icons/web@2.1.1/src/regular/style.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #F4F4F2;
+            padding: 1.5rem;
+        }
+        .login-wrap {
+            width: 100%;
+            max-width: 410px;
+        }
+        .login-card {
+            background: #FFFFFF;
+            border: 1px solid #E3E3DF;
+            border-radius: 12px;
+            padding: 2rem;
+        }
+        .login-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+        .login-brand img {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+        }
+        .demo-box {
+            background: #F4F4F2;
+            border: 1px solid #E3E3DF;
+            border-radius: 8px;
+            padding: 0.75rem 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-wrap">
+        <div class="login-card">
+            <div class="login-brand">
+                <img src="~/images/storezen-icon.png?v=2" alt="Storezen" />
+                <div>
+                    <div class="fw-bold fs-5 lh-1" style="letter-spacing: -0.03em;">STOREZEN</div>
+                    <small class="text-muted">Retail &amp; Stock Analysis Suite</small>
+                </div>
+            </div>
+
+            <h5 class="fw-semibold mb-1">Sign in to your account</h5>
+            <p class="text-muted small mb-4">Enter your staff or administrator credentials to continue.</p>
+
+            @if (TempData["Success"] is string okMsg)
+            {
+                <div class="alert alert-success py-2 small">@okMsg</div>
+            }
+
+            <form asp-action="Login" method="post">
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label small fw-semibold">Email address</label>
+                    <input asp-for="Email" id="loginEmail" class="form-control" placeholder="admin@storezen.com" autocomplete="username" required />
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="Password" class="form-label small fw-semibold">Password</label>
+                    <input asp-for="Password" id="loginPassword" type="password" class="form-control" placeholder="Enter your password" autocomplete="current-password" required />
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 fw-semibold py-2">
+                    Sign In
+                </button>
+            </form>
+
+            <div class="demo-box mt-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-semibold text-muted text-uppercase" style="letter-spacing: 0.06em; font-size: 0.7rem;">Quick Demo Access</span>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm flex-fill"
+                            onclick="fillDemo('admin@storezen.com','admin123')">
+                        <i class="ph ph-shield-check"></i> Fill Admin
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm flex-fill"
+                            onclick="fillDemo('staff@storezen.com','staff123')">
+                        <i class="ph ph-user"></i> Fill Staff
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center text-muted small mt-3">
+            Storezen Enterprise &bull; Bangladesh Mobile Accessories Retail
+        </div>
+    </div>
+
+    <script>
+        function fillDemo(email, pwd) {
+            document.getElementById('loginEmail').value = email;
+            document.getElementById('loginPassword').value = pwd;
+        }
+    </script>
+</body>
+</html>

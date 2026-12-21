@@ -1,0 +1,22 @@
+@{
+    ViewData["Title"] = "Access Denied";
+}
+
+<div class="row justify-content-center mt-5">
+    <div class="col-md-6 col-lg-5">
+        <div class="sz-card p-4 text-center">
+            <div class="mb-3">
+                <span class="sz-kpi-icon bg-primary-subtle text-primary mx-auto" style="width: 48px; height: 48px; font-size: 1.5rem;">
+                    <i class="ph ph-lock-simple"></i>
+                </span>
+            </div>
+            <h5 class="fw-semibold mb-2">Administrator Access Required</h5>
+            <p class="text-muted small mb-4">
+                Your current account does not have permission to view this section. Please sign in with an <strong>Admin</strong> account to manage users and roles.
+            </p>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-primary btn-sm px-4 fw-semibold">
+                Back to Dashboard
+            </a>
+        </div>
+    </div>
+</div>
