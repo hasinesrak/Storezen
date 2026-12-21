@@ -1,0 +1,96 @@
+@model RevenueReportViewModel
+@{
+    ViewData["Title"] = "Revenue & Profit Reports";
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="sz-card sz-kpi">
+            <div class="sz-kpi-label">Gross Sales</div>
+            <div class="sz-kpi-value tabular-nums">BDT @Model.GrossSales.ToString("N0")</div>
+            <div class="sz-kpi-sub">@Model.CompletedSalesCount paid orders</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="sz-card sz-kpi">
+            <div class="sz-kpi-label">Discounts &amp; Refunds</div>
+            <div class="sz-kpi-value tabular-nums text-danger">BDT @((Model.TotalDiscounts + Model.TotalRefunds).ToString("N0"))</div>
+            <div class="sz-kpi-sub">Discounts: @Model.TotalDiscounts.ToString("N0") &bull; Refunds: @Model.TotalRefunds.ToString("N0")</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="sz-card sz-kpi">
+            <div class="sz-kpi-label">Net Revenue</div>
+            <div class="sz-kpi-value tabular-nums">BDT @Model.NetRevenue.ToString("N0")</div>
+            <div class="sz-kpi-sub">COGS: BDT @Model.TotalCostOfGoods.ToString("N0")</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="sz-card sz-kpi">
+            <div class="sz-kpi-label">Gross Profit</div>
+            <div class="sz-kpi-value tabular-nums text-success">BDT @Model.GrossProfit.ToString("N0")</div>
+            <div class="sz-kpi-sub">Profit Margin: <strong>@Model.ProfitMarginPercent.ToString("0.0")%</strong></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="sz-card">
+            <div class="sz-card-header"><span>Revenue by Payment Gateway</span></div>
+            <div class="table-responsive">
+                <table class="table table-enterprise">
+                    <thead>
+                        <tr><th>Gateway</th><th>Channel</th><th class="text-end">Orders</th><th class="text-end">Total Collected</th></tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.GatewayBreakdown.Count == 0)
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-4">No paid gateway transactions yet.</td></tr>
+                        }
+                        @foreach (var g in Model.GatewayBreakdown)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@g.Gateway</td>
+                                <td><span class="badge bg-light text-dark border">@g.Channel</span></td>
+                                <td class="text-end tabular-nums">@g.TransactionCount</td>
+                                <td class="text-end tabular-nums fw-semibold">@g.Currency @g.TotalAmount.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="sz-card">
+            <div class="sz-card-header"><span>Top Selling Mobile Accessories</span></div>
+            <div class="table-responsive">
+                <table class="table table-enterprise">
+                    <thead>
+                        <tr><th>Product</th><th class="text-end">Units</th><th class="text-end">Revenue</th><th class="text-end">Profit</th></tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.TopProducts.Count == 0)
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-4">No sales data yet.</td></tr>
+                        }
+                        @foreach (var p in Model.TopProducts)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@p.ProductName</div>
+                                    <small class="text-muted font-monospace">@p.Sku</small>
+                                </td>
+                                <td class="text-end tabular-nums">@p.UnitsSold</td>
+                                <td class="text-end tabular-nums">BDT @p.Revenue.ToString("N0")</td>
+                                <td class="text-end tabular-nums text-success fw-semibold">BDT @p.Profit.ToString("N0")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
