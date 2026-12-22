@@ -1,0 +1,56 @@
+@model List<Customer>
+@{
+    ViewData["Title"] = "Customers";
+}
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="sz-card">
+            <div class="sz-card-header"><span>Customer Directory (@Model.Count)</span></div>
+            <div class="table-responsive">
+                <table class="table table-enterprise">
+                    <thead>
+                        <tr><th>Full Name</th><th>Phone</th><th>Email</th><th>Address</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in Model)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@c.FullName</td>
+                                <td class="font-monospace small">@c.Phone</td>
+                                <td class="small text-muted">@c.Email</td>
+                                <td class="small text-muted">@c.Address</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="sz-card">
+            <div class="sz-card-header"><span>Add Customer</span></div>
+            <div class="p-3">
+                <form asp-action="Create" method="post">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Full Name</label>
+                        <input name="FullName" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Phone</label>
+                        <input name="Phone" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Email</label>
+                        <input name="Email" type="email" class="form-control form-control-sm" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Address</label>
+                        <input name="Address" class="form-control form-control-sm" />
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Save Customer</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
