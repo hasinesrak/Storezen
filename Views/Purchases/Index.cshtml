@@ -1,0 +1,42 @@
+@model List<Purchase>
+@{
+    ViewData["Title"] = "Purchase Orders";
+}
+
+<div class="sz-card">
+    <div class="sz-card-header">
+        <span>Supplier Purchase History (@Model.Count orders)</span>
+        <a asp-action="Create" class="btn btn-primary btn-sm">+ New Purchase Order</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-enterprise">
+            <thead>
+                <tr>
+                    <th>PO Number</th>
+                    <th>Supplier</th>
+                    <th>Date</th>
+                    <th class="text-end">Total Amount (BDT)</th>
+                    <th>Status</th>
+                    <th>Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">No purchase orders recorded yet.</td></tr>
+                }
+                @foreach (var po in Model)
+                {
+                    <tr>
+                        <td class="font-monospace fw-semibold">@po.PurchaseNumber</td>
+                        <td>@po.Supplier?.Name</td>
+                        <td class="small text-muted">@po.PurchaseDate.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td class="text-end tabular-nums fw-semibold">BDT @po.TotalAmount.ToString("N2")</td>
+                        <td><span class="badge bg-success">@po.Status</span></td>
+                        <td class="small text-muted">@po.Notes</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
