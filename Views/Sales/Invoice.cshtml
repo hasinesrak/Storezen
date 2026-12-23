@@ -1,0 +1,93 @@
+@model Sale
+@{
+    ViewData["Title"] = $"Invoice {Model.InvoiceNumber}";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="sz-card p-4">
+            <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-4">
+                <div class="d-flex align-items-center gap-2">
+                    <img src="~/images/storezen-icon.png" alt="Storezen" style="width: 38px; height: 38px; border-radius: 8px;" />
+                    <div>
+                        <h4 class="fw-bold mb-0">STOREZEN ENTERPRISE</h4>
+                        <small class="text-muted">Mobile Accessories Retail &amp; Stock Analysis System</small>
+                    </div>
+                </div>
+                <div class="text-end">
+                    <div class="font-monospace fw-bold fs-5">@Model.InvoiceNumber</div>
+                    <small class="text-muted">@Model.SaleDate.ToString("yyyy-MM-dd HH:mm") UTC</small>
+                    <div class="mt-1">
+                        <span class="badge @(Model.PaymentStatus == PaymentStatus.Paid ? "bg-success" : "bg-warning text-dark")">
+                            @Model.PaymentStatus
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mb-4 small">
+                <div class="col-md-6">
+                    <div class="text-muted text-uppercase fw-semibold mb-1">Billed To</div>
+                    <div class="fw-semibold">@(Model.Customer?.FullName ?? "Walk-in Customer")</div>
+                    <div>@Model.Customer?.Phone</div>
+                    <div class="text-muted">@Model.Customer?.Email</div>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <div class="text-muted text-uppercase fw-semibold mb-1">Payment Details</div>
+                    <div>Gateway: <strong>@Model.PaymentMethod</strong> (@Model.PaymentChannel)</div>
+                    @if (Model.LatestPayment is not null)
+                    {
+                        <div class="font-monospace text-muted">Ref: @Model.LatestPayment.MerchantTranId</div>
+                        @if (!string.IsNullOrWhiteSpace(Model.LatestPayment.GatewayTranId))
+                        {
+                            <div class="font-monospace text-muted">Gateway Tx: @Model.LatestPayment.GatewayTranId</div>
+                        }
+                        <div>Charged: <strong>@Model.LatestPayment.Currency @Model.LatestPayment.Amount.ToString("N2")</strong></div>
+                    }
+                </div>
+            </div>
+
+            <table class="table table-enterprise border mb-4">
+                <thead>
+                    <tr>
+                        <th>SKU</th>
+                        <th>Item</th>
+                        <th class="text-end">Qty</th>
+                        <th class="text-end">Unit Price</th>
+                        <th class="text-end">Line Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td class="font-monospace small">@item.Product?.Sku</td>
+                            <td class="fw-semibold">@item.Product?.Name</td>
+                            <td class="text-end tabular-nums">@item.Quantity</td>
+                            <td class="text-end tabular-nums">BDT @item.UnitPrice.ToString("N2")</td>
+                            <td class="text-end tabular-nums fw-semibold">BDT @item.LineTotal.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="row justify-content-end">
+                <div class="col-md-5">
+                    <table class="table table-sm mb-0">
+                        <tr><td class="text-muted">Subtotal</td><td class="text-end tabular-nums">BDT @Model.Subtotal.ToString("N2")</td></tr>
+                        <tr><td class="text-muted">Discount</td><td class="text-end tabular-nums">- BDT @Model.DiscountAmount.ToString("N2")</td></tr>
+                        <tr class="fw-bold fs-6 border-top">
+                            <td>Total Paid</td>
+                            <td class="text-end tabular-nums">BDT @Model.TotalAmount.ToString("N2")</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-top d-flex justify-content-between no-print">
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">&larr; Back to Sales</a>
+                <button onclick="window.print()" class="btn btn-dark btn-sm">Print / Save PDF Invoice</button>
+            </div>
+        </div>
+    </div>
+</div>
