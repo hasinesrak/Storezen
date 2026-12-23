@@ -1,0 +1,61 @@
+@model List<Sale>
+@{
+    ViewData["Title"] = "Sales & Invoices";
+}
+
+<div class="sz-card">
+    <div class="sz-card-header">
+        <span>Sales History (@Model.Count invoices)</span>
+        <a asp-action="Create" class="btn btn-primary btn-sm">+ New Sale (POS)</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-enterprise">
+            <thead>
+                <tr>
+                    <th>Invoice #</th>
+                    <th>Customer</th>
+                    <th>Date</th>
+                    <th>Gateway / Channel</th>
+                    <th class="text-end">Total (BDT)</th>
+                    <th>Payment</th>
+                    <th>Order Status</th>
+                    <th class="text-end">Invoice</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">No sales recorded yet.</td></tr>
+                }
+                @foreach (var s in Model)
+                {
+                    var chanBadge = s.PaymentChannel switch
+                    {
+                        "bKash" => "badge-bkash",
+                        "Rocket" => "badge-rocket",
+                        "InternationalCard" => "badge-stripe",
+                        _ => "badge-cash"
+                    };
+                    <tr>
+                        <td class="font-monospace fw-semibold">@s.InvoiceNumber</td>
+                        <td>@(s.Customer?.FullName ?? "Walk-in Customer")</td>
+                        <td class="small text-muted">@s.SaleDate.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>
+                            <span class="badge @chanBadge">@s.PaymentMethod / @s.PaymentChannel</span>
+                        </td>
+                        <td class="text-end tabular-nums fw-semibold">BDT @s.TotalAmount.ToString("N2")</td>
+                        <td>
+                            <span class="badge @(s.PaymentStatus == PaymentStatus.Paid ? "bg-success" : s.PaymentStatus == PaymentStatus.Failed ? "bg-danger" : "bg-warning text-dark")">
+                                @s.PaymentStatus
+                            </span>
+                        </td>
+                        <td><span class="badge bg-light text-dark border">@s.Status</span></td>
+                        <td class="text-end">
+                            <a asp-action="Invoice" asp-route-id="@s.Id" class="btn btn-outline-primary btn-sm py-0">View</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

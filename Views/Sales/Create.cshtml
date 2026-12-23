@@ -1,0 +1,175 @@
+@model CreateSaleViewModel
+@{
+    ViewData["Title"] = "New Sale — POS Checkout";
+}
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="sz-card">
+            <div class="sz-card-header">
+                <span>Create POS Order &amp; Select Payment Gateway</span>
+                <span class="badge bg-primary-subtle text-primary-emphasis">BDT &amp; USD Supported</span>
+            </div>
+            <div class="p-4">
+                <form asp-action="Create" method="post">
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label asp-for="CustomerId" class="form-label small fw-semibold">Customer (Search by name, phone, or email)</label>
+                            <select asp-for="CustomerId" id="customerSelect" class="form-select sz-searchable" data-placeholder="Search customer or leave Walk-in...">
+                                <option value="">Walk-in Customer</option>
+                                @foreach (var c in Model.Customers)
+                                {
+                                    <option value="@c.Id">@c.FullName — @c.Phone @(string.IsNullOrWhiteSpace(c.Email) ? "" : $"({c.Email})")</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="ProductId" class="form-label small fw-semibold">Mobile Accessory (Search by name, SKU, or brand)</label>
+                            <select asp-for="ProductId" id="productSelect" class="form-select sz-searchable" data-placeholder="Type product name, SKU, or brand..." required>
+                                @foreach (var p in Model.Products)
+                                {
+                                    <option value="@p.Id"
+                                            data-price="@p.SellingPrice"
+                                            data-name="@p.Name"
+                                            data-sku="@p.Sku"
+                                            data-stock="@p.StockQuantity"
+                                            data-img="@(p.ImageUrl ?? "")">
+                                        @p.Name (@p.Sku) @(string.IsNullOrWhiteSpace(p.Brand) ? "" : $"[{p.Brand}] ")— BDT @p.SellingPrice.ToString("N0") · Stock: @p.StockQuantity
+                                    </option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Quantity" class="form-label small fw-semibold">Quantity</label>
+                            <input asp-for="Quantity" id="qtyInput" type="number" min="1" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="DiscountAmount" class="form-label small fw-semibold">Discount (BDT)</label>
+                            <input asp-for="DiscountAmount" id="discountInput" type="number" min="0" step="0.01" class="form-control" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Estimated Payable</label>
+                            <div id="payablePreview" class="form-control bg-light fw-bold tabular-nums">BDT 0.00</div>
+                        </div>
+                    </div>
+
+                    <h6 class="fw-semibold mb-2">Choose Payment Gateway</h6>
+                    <div class="row g-2 mb-4">
+                        <!-- SSLCommerz Local Mobile Banking -->
+                        <div class="col-md-6">
+                            <label class="border rounded p-3 d-block h-100" style="cursor:pointer;">
+                                <input type="radio" name="PaymentOption" value="SSLCommerz_bKash" checked class="form-check-input me-2" />
+                                <span class="badge badge-bkash">SSLCommerz</span>
+                                <div class="fw-semibold mt-1">bKash (Local Mobile Banking)</div>
+                                <small class="text-muted">Paid in BDT via SSLCommerz</small>
+                            </label>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="border rounded p-3 d-block h-100" style="cursor:pointer;">
+                                <input type="radio" name="PaymentOption" value="SSLCommerz_Rocket" class="form-check-input me-2" />
+                                <span class="badge badge-rocket">SSLCommerz</span>
+                                <div class="fw-semibold mt-1">Rocket (Local Mobile Banking)</div>
+                                <small class="text-muted">Paid in BDT via SSLCommerz</small>
+                            </label>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="border rounded p-3 d-block h-100" style="cursor:pointer;">
+                                <input type="radio" name="PaymentOption" value="SSLCommerz_Nagad" class="form-check-input me-2" />
+                                <span class="badge badge-bkash">SSLCommerz</span>
+                                <div class="fw-semibold mt-1">Nagad / Local BD Card</div>
+                                <small class="text-muted">Paid in BDT via SSLCommerz</small>
+                            </label>
+                        </div>
+                        <!-- Stripe International -->
+                        <div class="col-md-6">
+                            <label class="border rounded p-3 d-block h-100" style="cursor:pointer;">
+                                <input type="radio" name="PaymentOption" value="Stripe_International" class="form-check-input me-2" />
+                                <span class="badge badge-stripe">Stripe</span>
+                                <div class="fw-semibold mt-1">International Card (USD)</div>
+                                <small class="text-muted">Auto-converted at 1 USD = @ViewBag.UsdRate BDT</small>
+                            </label>
+                        </div>
+                        <!-- Cash -->
+                        <div class="col-12">
+                            <label class="border rounded p-2 px-3 d-block" style="cursor:pointer;">
+                                <input type="radio" name="PaymentOption" value="Cash" class="form-check-input me-2" />
+                                <span class="badge badge-cash">Cash POS</span>
+                                <strong class="ms-1">In-Store Cash Payment</strong>
+                                <small class="text-muted ms-2">Instant invoice without external gateway</small>
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                        Proceed to Checkout &rarr;
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="sz-card p-3 mb-3">
+            <h6 class="fw-semibold mb-2">Selected Product</h6>
+            <div class="d-flex align-items-center gap-3">
+                <div class="border rounded bg-light d-flex align-items-center justify-content-center overflow-hidden flex-shrink-0"
+                     style="width: 72px; height: 72px;">
+                    <img id="posProdImg" src="" alt="Product" style="display:none; width:100%; height:100%; object-fit:cover;" />
+                    <i id="posProdPlaceholder" class="ph ph-image fs-3 text-muted"></i>
+                </div>
+                <div class="small">
+                    <div id="posProdName" class="fw-semibold">—</div>
+                    <div id="posProdSku" class="text-muted font-monospace">—</div>
+                    <div id="posProdStock" class="text-success fw-semibold mt-1">—</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sz-card p-3">
+            <h6 class="fw-semibold mb-2">Payment Flow</h6>
+            <ol class="small text-muted ps-3 mb-3">
+                <li class="mb-1"><strong>Local Payments (bKash, Rocket, Nagad):</strong> Routed to <strong>SSLCommerz Sandbox</strong> in BDT. Stock is deducted only after callback validation.</li>
+                <li class="mb-1"><strong>International Payments:</strong> Routed to <strong>Stripe Test Mode</strong> in USD. Verified on return callback before finalizing order.</li>
+                <li><strong>FEFO Stock Deduction:</strong> Paid orders automatically deduct stock from the earliest-expiring batch first.</li>
+            </ol>
+            <div class="small p-2 rounded bg-light border">
+                <div>SSLCommerz Mode: <strong>@((bool)ViewBag.SslLive ? "Live Sandbox API" : "Built-in Simulator")</strong></div>
+                <div>Stripe Mode: <strong>@((bool)ViewBag.StripeLive ? "Live Test API" : "Built-in Simulator")</strong></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function updatePreview() {
+            const sel = document.getElementById('productSelect');
+            const opt = sel.options[sel.selectedIndex];
+            const price = parseFloat(opt?.dataset.price || 0);
+            const qty = parseInt(document.getElementById('qtyInput').value || 1);
+            const disc = parseFloat(document.getElementById('discountInput').value || 0);
+            const total = Math.max(0, (price * qty) - disc);
+            document.getElementById('payablePreview').innerText = 'BDT ' + total.toFixed(2);
+
+            document.getElementById('posProdName').innerText = opt?.dataset.name || '—';
+            document.getElementById('posProdSku').innerText = opt?.dataset.sku || '—';
+            document.getElementById('posProdStock').innerText = 'In Stock: ' + (opt?.dataset.stock || '0') + ' units';
+
+            const imgEl = document.getElementById('posProdImg');
+            const phEl = document.getElementById('posProdPlaceholder');
+            const imgUrl = opt?.dataset.img || '';
+            if (imgUrl) {
+                imgEl.src = imgUrl;
+                imgEl.style.display = 'block';
+                phEl.style.display = 'none';
+            } else {
+                imgEl.style.display = 'none';
+                phEl.style.display = 'block';
+            }
+        }
+        document.getElementById('productSelect').addEventListener('change', updatePreview);
+        document.getElementById('qtyInput').addEventListener('input', updatePreview);
+        document.getElementById('discountInput').addEventListener('input', updatePreview);
+        updatePreview();
+    </script>
+}
