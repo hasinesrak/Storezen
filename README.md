@@ -9,12 +9,11 @@ Storezen is an ASP.NET Core MVC inventory management, point-of-sale (POS), and r
 - **Inventory Management**: CRUD operations for categories and products (with SKU, pricing, reorder levels, and image uploads), stock batch tracking, restocking, and low-stock / expiry alerts.
 - **Purchasing & Suppliers**: Supplier directory and purchase order creation and history.
 - **Sales, POS & Returns**: Customer management, POS checkout, printable invoices, and return/refund processing.
-- **Payments Ledger (Sandbox)**:
-  - **SSLCommerz Sandbox** for local payment methods (bKash, Rocket, Nagad, local cards).
-  - **Stripe Test Mode** for international card payments with configurable `USD_EXCHANGE_RATE`.
-  - Built-in interactive sandbox simulator when gateway credentials are left blank.
+- **Payments Ledger (Dual Sandbox)**:
+  - **SSLCommerz Sandbox** for local Bangladesh payment methods (bKash, Rocket, Nagad, local cards in BDT) with Validation API verification.
+  - **Stripe Test Mode** for international card payments in USD with configurable `USD_EXCHANGE_RATE`.
 - **Reports & Analytics**: Sales, inventory, and revenue reporting views.
-- **AI Store Assistant**: Chat interface and automated store insights (restock advice, expiry actions, revenue summaries) powered by the Groq API (`GROQ_API_KEY`, `GROQ_MODEL`).
+- **AI Store Assistant**: Floating chat bubble + dedicated `/AiAssistant` workspace with saved MySQL sessions and a read-only database query tool powered by the Groq API (`GROQ_API_KEY`, `GROQ_MODEL=qwen/qwen3.8-27b`).
 
 ## Tech Stack
 
@@ -43,54 +42,85 @@ Storezen/
 
 ### Prerequisites
 
-- .NET SDK supporting `net11.0`
-- MySQL Server (local or remote)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download) (`net11.0`)
+- **MySQL Server** via [XAMPP](https://www.apachefriends.org/) (recommended) or standalone MySQL 8.0+
 
-### 1. Database Setup
+---
 
-Import `database.sql` into your MySQL instance to create the `storezen` schema (12 tables) and seed sample suppliers, products, customers, stock batches, alerts, AI insights, and demo users:
+### 1. Start MySQL & Import `database.sql`
+
+Importing `database.sql` automatically creates the `storezen` database (**16 tables**) and seeds default categories, suppliers, mobile accessories, customers, stock batches, alerts, AI insights, and demo users.
+
+#### Option A: Using XAMPP (Windows / macOS)
+1. Open the **XAMPP Control Panel** and click **Start** on both **Apache** and **MySQL**.
+2. Note the **Port** shown next to MySQL (default is `3306`; some setups use `3307`).
+3. Open **http://localhost/phpmyadmin** in your browser.
+4. Click the **Import** tab at the top, select `database.sql` from the project root, and click **Import / Go**.
+5. Verify that the `storezen` database appears on the left with all **16 tables**.
+
+> **macOS Port Conflict Tip:** If XAMPP MySQL fails to start because Homebrew MySQL is already using port `3306`, run `brew services stop mysql` first and start MySQL in XAMPP again.
+
+#### Option B: Using MySQL CLI (Terminal)
+```bash
+mysql -h 127.0.0.1 -P 3306 -u root < database.sql
+```
+*(Add `-p` if your root user has a password, or change `-P 3306` to match your MySQL port.)*
+
+---
+
+### 2. Configure Environment Variables (`.env`)
+
+Copy `.env.example` to `.env` in the repository root:
 
 ```bash
-mysql -u root -p < database.sql
+cp .env.example .env
 ```
 
-### 2. Environment Configuration
-
-Copy `.env.example` to `.env` (or create `.env` in the repository root) and configure your values:
+Edit `.env` with your local MySQL settings and free sandbox API keys:
 
 ```env
-# Database Configuration (Local MySQL)
+# Database Configuration (XAMPP / Local MySQL)
+# Always use 127.0.0.1 so MySqlConnector connects over TCP cleanly
 DB_HOST=127.0.0.1
-DB_PORT=3307
+DB_PORT=3306
 DB_DATABASE=storezen
 DB_USERNAME=root
 DB_PASSWORD=
 
-# SSLCommerz Sandbox (leave blank for built-in simulator)
+# SSLCommerz Sandbox (Local BD: bKash, Rocket, Nagad, Local Cards in BDT)
+# Free registration: https://developer.sslcommerz.com/registration/
 SSLCOMMERZ_IS_SANDBOX=true
-SSLCOMMERZ_STORE_ID=
-SSLCOMMERZ_STORE_PASSWD=
+SSLCOMMERZ_STORE_ID=your_sslcommerz_store_id
+SSLCOMMERZ_STORE_PASSWD=your_sslcommerz_store_password
 
-# Stripe Sandbox / Test Mode (leave blank for built-in simulator)
-STRIPE_SECRET_KEY=
-STRIPE_PUBLISHABLE_KEY=
+# Stripe Test Mode (International Cards in USD)
+# Free test keys: https://dashboard.stripe.com/test/apikeys
+STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key
+STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key
 USD_EXCHANGE_RATE=120
 
-# Groq AI API (for AI Store Assistant)
-GROQ_API_KEY=
+# Groq AI API (Read-Only Live DB AI Store Assistant)
+# Free API key: https://console.groq.com/keys
+GROQ_API_KEY=gsk_your_groq_api_key
 GROQ_MODEL=qwen/qwen3.8-27b
 ```
 
 > **Note:** `.env` is ignored by Git. Never commit real credentials or API keys.
 
-### 3. Run the Application
+---
+
+### 3. Run & Verify the Application
 
 ```bash
 dotnet restore
 dotnet run
 ```
 
-Open the local URL printed in the terminal. Visit `/Home/SystemHealth` to verify the MySQL connection.
+1. Open the local URL shown in the terminal (default: **http://localhost:5122**).
+2. You will be redirected to `/Account/Login` — sign in with one of the demo accounts below (or click **Fill Admin** / **Fill Staff**).
+3. Open **System Health (`/Home/SystemHealth`)** from the sidebar to confirm:
+   - MySQL shows **Connected** with **16 tables ready**
+   - SSLCommerz Sandbox and Stripe Test Mode show **Connected**
 
 ## Default Demo Accounts
 
