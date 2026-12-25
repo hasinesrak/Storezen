@@ -29,22 +29,8 @@ public class ProductsController(IStoreRepository repository, IWebHostEnvironment
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create(Product product, IFormFile? imageFile)
-    {
-        if (!ModelState.IsValid)
-        {
-            ViewBag.Categories = await repository.GetCategoriesAsync();
-            return View(product);
-        }
-
-        var uploadedPath = await SaveUploadedImageAsync(imageFile);
-        if (!string.IsNullOrWhiteSpace(uploadedPath))
-            product.ImageUrl = uploadedPath;
-
-        await repository.CreateProductAsync(product);
-        TempData["Success"] = $"Product '{product.Name}' created.";
-        return RedirectToAction("Index");
-    }
+    public Task<IActionResult> Create(Product product, IFormFile? imageFile) =>
+        SaveProductAsync(product, imageFile, repository.CreateProductAsync, "created");
 
     [HttpGet]
     public async Task<IActionResult> Edit(int id)
@@ -57,7 +43,20 @@ public class ProductsController(IStoreRepository repository, IWebHostEnvironment
     }
 
     [HttpPost]
-    public async Task<IActionResult> Edit(Product product, IFormFile? imageFile)
+    public Task<IActionResult> Edit(Product product, IFormFile? imageFile) =>
+        SaveProductAsync(product, imageFile, repository.UpdateProductAsync, "updated");
+
+    [HttpPost]
+    public async Task<IActionResult> Delete(int id)
+    {
+        await repository.DeleteProductAsync(id);
+        TempData["Success"] = "Product deactivated.";
+        return RedirectToAction("Index");
+    }
+
+    /// <summary>Shared Create/Edit POST flow: validate, store optional image upload, persist, redirect.</summary>
+    private async Task<IActionResult> SaveProductAsync(
+        Product product, IFormFile? imageFile, Func<Product, Task> persist, string verb)
     {
         if (!ModelState.IsValid)
         {
@@ -69,16 +68,8 @@ public class ProductsController(IStoreRepository repository, IWebHostEnvironment
         if (!string.IsNullOrWhiteSpace(uploadedPath))
             product.ImageUrl = uploadedPath;
 
-        await repository.UpdateProductAsync(product);
-        TempData["Success"] = $"Product '{product.Name}' updated.";
-        return RedirectToAction("Index");
-    }
-
-    [HttpPost]
-    public async Task<IActionResult> Delete(int id)
-    {
-        await repository.DeleteProductAsync(id);
-        TempData["Success"] = "Product deactivated.";
+        await persist(product);
+        TempData["Success"] = $"Product '{product.Name}' {verb}.";
         return RedirectToAction("Index");
     }
 

@@ -1,6 +1,6 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Storezen.Infrastructure;
 using Storezen.Models;
 using Storezen.Services;
 
@@ -45,8 +45,7 @@ public class PurchasesController(IStoreRepository repository) : Controller
             return View(model);
         }
 
-        int? userId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
-        await repository.CreatePurchaseAsync(model, userId);
+        await repository.CreatePurchaseAsync(model, User.GetUserId());
 
         TempData["Success"] = "Purchase order recorded! Stock quantity and expiry batch updated.";
         return RedirectToAction("Index");
