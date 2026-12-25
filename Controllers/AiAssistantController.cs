@@ -1,6 +1,6 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Storezen.Infrastructure;
 using Storezen.Services;
 
 namespace Storezen.Controllers;
@@ -17,12 +17,11 @@ public class AiAssistantController(IAiAssistantService aiService) : Controller
     }
 
     [HttpPost]
-    public async Task<IActionResult> NewSession()
-    {
-        int? userId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
-        var id = await aiService.CreateSessionAsync(userId, $"New Chat {DateTime.Now:MMM dd HH:mm}");
-        return RedirectToAction("Index", new { sessionId = id });
-    }
+    public async Task<IActionResult> NewSession() =>
+        RedirectToAction("Index", new { sessionId = await CreateSessionForCurrentUserAsync() });
+
+    private Task<int> CreateSessionForCurrentUserAsync() =>
+        aiService.CreateSessionAsync(User.GetUserId(), $"New Chat {DateTime.Now:MMM dd HH:mm}");
 
     [HttpPost]
     public async Task<IActionResult> Ask(int sessionId, string question)
@@ -80,12 +79,8 @@ public class AiAssistantController(IAiAssistantService aiService) : Controller
     }
 
     [HttpPost]
-    public async Task<IActionResult> WidgetNewSession()
-    {
-        int? userId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
-        var id = await aiService.CreateSessionAsync(userId, $"New Chat {DateTime.Now:MMM dd HH:mm}");
-        return await WidgetState(id);
-    }
+    public async Task<IActionResult> WidgetNewSession() =>
+        await WidgetState(await CreateSessionForCurrentUserAsync());
 
     [HttpPost]
     public async Task<IActionResult> WidgetDeleteSession(int sessionId)

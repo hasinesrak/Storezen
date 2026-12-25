@@ -1,4 +1,3 @@
-using System.Data;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -23,34 +22,33 @@ public class AiAssistantService(
         @"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|REPLACE|RENAME|GRANT|REVOKE|SET|CALL|EXEC|LOAD|OUTFILE|INTO|LOCK|UNLOCK|PASSWORD_HASH)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private async Task<MySqlConnection> OpenConnectionAsync()
+    private Task<MySqlConnection> OpenConnectionAsync() => connectionFactory.OpenAsync();
+
+    internal static AiInsight MapInsight(MySqlDataReader r) => new()
     {
-        var conn = (MySqlConnection)connectionFactory.CreateConnection();
-        await conn.OpenAsync();
-        return conn;
-    }
+        Id = r.GetInt32("id"),
+        InsightType = r.GetEnum<AiInsightType>("insight_type"),
+        ProductId = r.GetInt32OrNull("product_id"),
+        Summary = r.GetString("summary"),
+        IsAcknowledged = r.GetBoolean("is_acknowledged"),
+        CreatedAt = r.GetDateTime("created_at")
+    };
 
     public async Task<AiAssistantViewModel> GetAssistantViewModelAsync(int? sessionId = null)
     {
         var vm = new AiAssistantViewModel();
         await using var conn = await OpenConnectionAsync();
 
-        await using (var cmd = new MySqlCommand(
-            "SELECT * FROM ai_chat_sessions ORDER BY updated_at DESC LIMIT 30;", conn))
-        await using (var reader = await cmd.ExecuteReaderAsync())
-        {
-            while (await reader.ReadAsync())
+        vm.Sessions = await conn.QueryAsync(
+            "SELECT * FROM ai_chat_sessions ORDER BY updated_at DESC LIMIT 30;",
+            r => new AiChatSession
             {
-                vm.Sessions.Add(new AiChatSession
-                {
-                    Id = reader.GetInt32("id"),
-                    UserId = reader.IsDBNull("user_id") ? null : reader.GetInt32("user_id"),
-                    Title = reader.GetString("title"),
-                    CreatedAt = reader.GetDateTime("created_at"),
-                    UpdatedAt = reader.GetDateTime("updated_at")
-                });
-            }
-        }
+                Id = r.GetInt32("id"),
+                UserId = r.GetInt32OrNull("user_id"),
+                Title = r.GetString("title"),
+                CreatedAt = r.GetDateTime("created_at"),
+                UpdatedAt = r.GetDateTime("updated_at")
+            });
 
         if (vm.Sessions.Count == 0)
         {
@@ -62,41 +60,20 @@ public class AiAssistantService(
             ? vm.Sessions.FirstOrDefault(s => s.Id == sessionId.Value) ?? vm.Sessions[0]
             : vm.Sessions[0];
 
-        await using (var cmd = new MySqlCommand(
-            "SELECT * FROM ai_chat_messages WHERE session_id = @sid ORDER BY created_at ASC;", conn))
-        {
-            cmd.Parameters.AddWithValue("@sid", vm.ActiveSession.Id);
-            await using var reader = await cmd.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
+        vm.Messages = await conn.QueryAsync(
+            "SELECT * FROM ai_chat_messages WHERE session_id = @sid ORDER BY created_at ASC;",
+            r => new AiChatMessage
             {
-                vm.Messages.Add(new AiChatMessage
-                {
-                    Id = reader.GetInt32("id"),
-                    SessionId = reader.GetInt32("session_id"),
-                    Sender = Enum.Parse<AiMessageSender>(reader.GetString("sender")),
-                    Message = reader.GetString("message"),
-                    CreatedAt = reader.GetDateTime("created_at")
-                });
-            }
-        }
+                Id = r.GetInt32("id"),
+                SessionId = r.GetInt32("session_id"),
+                Sender = r.GetEnum<AiMessageSender>("sender"),
+                Message = r.GetString("message"),
+                CreatedAt = r.GetDateTime("created_at")
+            },
+            ("@sid", vm.ActiveSession.Id));
 
-        await using (var cmd = new MySqlCommand(
-            "SELECT * FROM ai_insights ORDER BY is_acknowledged ASC, created_at DESC LIMIT 12;", conn))
-        await using (var reader = await cmd.ExecuteReaderAsync())
-        {
-            while (await reader.ReadAsync())
-            {
-                vm.Insights.Add(new AiInsight
-                {
-                    Id = reader.GetInt32("id"),
-                    InsightType = Enum.Parse<AiInsightType>(reader.GetString("insight_type")),
-                    ProductId = reader.IsDBNull("product_id") ? null : reader.GetInt32("product_id"),
-                    Summary = reader.GetString("summary"),
-                    IsAcknowledged = reader.GetBoolean("is_acknowledged"),
-                    CreatedAt = reader.GetDateTime("created_at")
-                });
-            }
-        }
+        vm.Insights = await conn.QueryAsync(
+            "SELECT * FROM ai_insights ORDER BY is_acknowledged ASC, created_at DESC LIMIT 12;", MapInsight);
 
         return vm;
     }
@@ -104,63 +81,40 @@ public class AiAssistantService(
     public async Task<int> CreateSessionAsync(int? userId, string title = "New Store Chat")
     {
         await using var conn = await OpenConnectionAsync();
-        await using var cmd = new MySqlCommand(@"
+        return Convert.ToInt32(await conn.ScalarAsync(@"
             INSERT INTO ai_chat_sessions (user_id, title) VALUES (@uid, @title);
-            SELECT LAST_INSERT_ID();", conn);
-        cmd.Parameters.AddWithValue("@uid", (object?)userId ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@title", title);
-        return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+            SELECT LAST_INSERT_ID();",
+            ("@uid", userId), ("@title", title)));
     }
 
     public async Task DeleteSessionAsync(int sessionId)
     {
         await using var conn = await OpenConnectionAsync();
-        await using var cmd = new MySqlCommand("DELETE FROM ai_chat_sessions WHERE id = @sid;", conn);
-        cmd.Parameters.AddWithValue("@sid", sessionId);
-        await cmd.ExecuteNonQueryAsync();
+        await conn.ExecuteAsync("DELETE FROM ai_chat_sessions WHERE id = @sid;", ("@sid", sessionId));
     }
 
     public async Task<string> AskQuestionAsync(int sessionId, string userQuestion)
     {
         await using var conn = await OpenConnectionAsync();
 
-        int existingCount;
-        await using (var cntCmd = new MySqlCommand(
-            "SELECT COUNT(*) FROM ai_chat_messages WHERE session_id = @sid;", conn))
-        {
-            cntCmd.Parameters.AddWithValue("@sid", sessionId);
-            existingCount = Convert.ToInt32(await cntCmd.ExecuteScalarAsync());
-        }
+        var existingCount = Convert.ToInt32(await conn.ScalarAsync(
+            "SELECT COUNT(*) FROM ai_chat_messages WHERE session_id = @sid;", ("@sid", sessionId)));
 
         await SaveMessageAsync(conn, sessionId, AiMessageSender.User, userQuestion);
 
         if (existingCount == 0)
         {
             var autoTitle = userQuestion.Length > 44 ? userQuestion[..44] + "..." : userQuestion;
-            await using var titleCmd = new MySqlCommand(
-                "UPDATE ai_chat_sessions SET title = @title WHERE id = @sid;", conn);
-            titleCmd.Parameters.AddWithValue("@title", autoTitle);
-            titleCmd.Parameters.AddWithValue("@sid", sessionId);
-            await titleCmd.ExecuteNonQueryAsync();
+            await conn.ExecuteAsync(
+                "UPDATE ai_chat_sessions SET title = @title WHERE id = @sid;", ("@title", autoTitle), ("@sid", sessionId));
         }
 
-        string reply;
-        if (IsGroqConfigured)
-        {
-            reply = await CallGroqWithReadOnlyDbToolAsync(conn, sessionId)
+        var reply = (IsGroqConfigured ? await CallGroqWithReadOnlyDbToolAsync(conn, sessionId) : null)
                     ?? await BuildSmartLocalAnswerAsync(userQuestion);
-        }
-        else
-        {
-            reply = await BuildSmartLocalAnswerAsync(userQuestion);
-        }
 
         await SaveMessageAsync(conn, sessionId, AiMessageSender.Assistant, reply);
 
-        await using var upd = new MySqlCommand(
-            "UPDATE ai_chat_sessions SET updated_at = NOW() WHERE id = @sid;", conn);
-        upd.Parameters.AddWithValue("@sid", sessionId);
-        await upd.ExecuteNonQueryAsync();
+        await conn.ExecuteAsync("UPDATE ai_chat_sessions SET updated_at = NOW() WHERE id = @sid;", ("@sid", sessionId));
 
         return reply;
     }
@@ -201,21 +155,14 @@ public class AiAssistantService(
 
             var messages = new List<object> { new { role = "system", content = systemPrompt.ToString() } };
 
-            await using (var histCmd = new MySqlCommand(@"
+            messages.AddRange(await conn.QueryAsync<object>(@"
                 SELECT sender, message FROM (
                     SELECT sender, message, created_at FROM ai_chat_messages
                     WHERE session_id = @sid
                     ORDER BY created_at DESC LIMIT 10
-                ) sub ORDER BY created_at ASC;", conn))
-            {
-                histCmd.Parameters.AddWithValue("@sid", sessionId);
-                await using var reader = await histCmd.ExecuteReaderAsync();
-                while (await reader.ReadAsync())
-                {
-                    var role = reader.GetString("sender") == "User" ? "user" : "assistant";
-                    messages.Add(new { role, content = reader.GetString("message") });
-                }
-            }
+                ) sub ORDER BY created_at ASC;",
+                r => new { role = r.GetString("sender") == "User" ? "user" : "assistant", content = r.GetString("message") },
+                ("@sid", sessionId)));
 
             var tools = new object[]
             {
@@ -381,22 +328,16 @@ public class AiAssistantService(
 
     private static async Task SaveMessageAsync(MySqlConnection conn, int sessionId, AiMessageSender sender, string message)
     {
-        await using var cmd = new MySqlCommand(@"
+        await conn.ExecuteAsync(@"
             INSERT INTO ai_chat_messages (session_id, sender, message)
-            VALUES (@sid, @sender, @msg);", conn);
-        cmd.Parameters.AddWithValue("@sid", sessionId);
-        cmd.Parameters.AddWithValue("@sender", sender.ToString());
-        cmd.Parameters.AddWithValue("@msg", message);
-        await cmd.ExecuteNonQueryAsync();
+            VALUES (@sid, @sender, @msg);",
+            ("@sid", sessionId), ("@sender", sender.ToString()), ("@msg", message));
     }
 
     public async Task AcknowledgeInsightAsync(int insightId)
     {
         await using var conn = await OpenConnectionAsync();
-        await using var cmd = new MySqlCommand(
-            "UPDATE ai_insights SET is_acknowledged = TRUE WHERE id = @id;", conn);
-        cmd.Parameters.AddWithValue("@id", insightId);
-        await cmd.ExecuteNonQueryAsync();
+        await conn.ExecuteAsync("UPDATE ai_insights SET is_acknowledged = TRUE WHERE id = @id;", ("@id", insightId));
     }
 
     public async Task GenerateFreshInsightsAsync()
@@ -408,11 +349,9 @@ public class AiAssistantService(
         var top = suggestions[0];
         var summary = $"AI Restock Alert: {top.ProductName} ({top.Sku}) has only {top.CurrentStock} units left. Recommend ordering {top.RecommendedOrderQty} units (~BDT {top.EstimatedRestockCost:N0}).";
 
-        await using var cmd = new MySqlCommand(@"
+        await conn.ExecuteAsync(@"
             INSERT INTO ai_insights (insight_type, product_id, summary)
-            VALUES ('RestockAdvice', @pid, @summary);", conn);
-        cmd.Parameters.AddWithValue("@pid", top.ProductId);
-        cmd.Parameters.AddWithValue("@summary", summary);
-        await cmd.ExecuteNonQueryAsync();
+            VALUES ('RestockAdvice', @pid, @summary);",
+            ("@pid", top.ProductId), ("@summary", summary));
     }
 }
