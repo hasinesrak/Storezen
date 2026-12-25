@@ -24,13 +24,9 @@ public class PaymentsController(IStoreRepository repository, IPaymentGatewayServ
     [AcceptVerbs("GET", "POST")]
     public async Task<IActionResult> SslCommerzSuccess(string? tranId)
     {
-        var resolvedTranId = tranId
-            ?? (Request.HasFormContentType ? Request.Form["tran_id"].ToString() : null)
-            ?? Request.Query["tran_id"].ToString();
-        var valId = (Request.HasFormContentType ? Request.Form["val_id"].ToString() : null)
-            ?? Request.Query["val_id"].ToString();
-        var bankTranId = (Request.HasFormContentType ? Request.Form["bank_tran_id"].ToString() : null)
-            ?? Request.Query["bank_tran_id"].ToString();
+        var resolvedTranId = tranId ?? CallbackValue("tran_id");
+        var valId = CallbackValue("val_id");
+        var bankTranId = CallbackValue("bank_tran_id");
 
         if (string.IsNullOrWhiteSpace(resolvedTranId))
         {
@@ -61,20 +57,7 @@ public class PaymentsController(IStoreRepository repository, IPaymentGatewayServ
     [AcceptVerbs("GET", "POST")]
     public async Task<IActionResult> SslCommerzFail(string? tranId)
     {
-        var resolvedTranId = tranId
-            ?? (Request.HasFormContentType ? Request.Form["tran_id"].ToString() : null)
-            ?? Request.Query["tran_id"].ToString();
-
-        if (!string.IsNullOrWhiteSpace(resolvedTranId))
-        {
-            var tx = await repository.GetPaymentByMerchantTranIdAsync(resolvedTranId);
-            if (tx is not null)
-            {
-                await repository.UpdatePaymentTransactionStatusAsync(resolvedTranId, PaymentTransactionStatus.Failed, notes: "Payment failed at SSLCommerz");
-                await repository.MarkSaleFailedAsync(tx.SaleId, SaleStatus.Cancelled);
-            }
-        }
-
+        await CancelPaymentAsync(tranId ?? CallbackValue("tran_id"), PaymentTransactionStatus.Failed, "Payment failed at SSLCommerz");
         TempData["Error"] = "SSLCommerz payment failed. Sale was not completed.";
         return RedirectToAction("Index");
     }
@@ -84,20 +67,7 @@ public class PaymentsController(IStoreRepository repository, IPaymentGatewayServ
     [AcceptVerbs("GET", "POST")]
     public async Task<IActionResult> SslCommerzCancel(string? tranId)
     {
-        var resolvedTranId = tranId
-            ?? (Request.HasFormContentType ? Request.Form["tran_id"].ToString() : null)
-            ?? Request.Query["tran_id"].ToString();
-
-        if (!string.IsNullOrWhiteSpace(resolvedTranId))
-        {
-            var tx = await repository.GetPaymentByMerchantTranIdAsync(resolvedTranId);
-            if (tx is not null)
-            {
-                await repository.UpdatePaymentTransactionStatusAsync(resolvedTranId, PaymentTransactionStatus.Cancelled, notes: "Cancelled by customer at SSLCommerz");
-                await repository.MarkSaleFailedAsync(tx.SaleId, SaleStatus.Cancelled);
-            }
-        }
-
+        await CancelPaymentAsync(tranId ?? CallbackValue("tran_id"), PaymentTransactionStatus.Cancelled, "Cancelled by customer at SSLCommerz");
         TempData["Error"] = "SSLCommerz payment was cancelled.";
         return RedirectToAction("Index");
     }
@@ -131,14 +101,28 @@ public class PaymentsController(IStoreRepository repository, IPaymentGatewayServ
     [HttpGet]
     public async Task<IActionResult> StripeCancel(string tranId)
     {
-        var tx = await repository.GetPaymentByMerchantTranIdAsync(tranId);
-        if (tx is not null)
-        {
-            await repository.UpdatePaymentTransactionStatusAsync(tranId, PaymentTransactionStatus.Cancelled, notes: "Cancelled at Stripe Checkout");
-            await repository.MarkSaleFailedAsync(tx.SaleId, SaleStatus.Cancelled);
-        }
-
+        await CancelPaymentAsync(tranId, PaymentTransactionStatus.Cancelled, "Cancelled at Stripe Checkout");
         TempData["Error"] = "Stripe payment was cancelled.";
         return RedirectToAction("Index");
+    }
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+
+    /// <summary>Reads a gateway callback field from the POST form when present, otherwise from the query string.</summary>
+    private string CallbackValue(string key) =>
+        Request.HasFormContentType ? Request.Form[key].ToString() : Request.Query[key].ToString();
+
+    /// <summary>Marks the payment with the given status and cancels its pending sale (no-op if the transaction is unknown).</summary>
+    private async Task CancelPaymentAsync(string? merchantTranId, PaymentTransactionStatus status, string notes)
+    {
+        if (string.IsNullOrWhiteSpace(merchantTranId)) return;
+
+        var tx = await repository.GetPaymentByMerchantTranIdAsync(merchantTranId);
+        if (tx is null) return;
+
+        await repository.UpdatePaymentTransactionStatusAsync(merchantTranId, status, notes: notes);
+        await repository.MarkSaleFailedAsync(tx.SaleId, SaleStatus.Cancelled);
     }
 }

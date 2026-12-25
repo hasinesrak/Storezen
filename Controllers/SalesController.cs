@@ -1,6 +1,6 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Storezen.Infrastructure;
 using Storezen.Models;
 using Storezen.Services;
 
@@ -16,33 +16,26 @@ public class SalesController(IStoreRepository repository, IPaymentGatewayService
     }
 
     [HttpGet]
-    public async Task<IActionResult> Create()
+    public async Task<IActionResult> Create() => await PosView(new CreateSaleViewModel());
+
+    /// <summary>Fills the POS dropdowns and gateway status, then renders the Create view.</summary>
+    private async Task<IActionResult> PosView(CreateSaleViewModel model)
     {
-        var vm = new CreateSaleViewModel
-        {
-            Customers = await repository.GetCustomersAsync(),
-            Products = await repository.GetProductsAsync()
-        };
+        model.Customers = await repository.GetCustomersAsync();
+        model.Products = await repository.GetProductsAsync();
         ViewBag.SslLive = paymentGateway.IsSslCommerzLiveConfigured;
         ViewBag.StripeLive = paymentGateway.IsStripeLiveConfigured;
         ViewBag.UsdRate = paymentGateway.UsdExchangeRate;
-        return View(vm);
+        return View("Create", model);
     }
 
     [HttpPost]
     public async Task<IActionResult> Create(CreateSaleViewModel model)
     {
         if (!ModelState.IsValid)
-        {
-            model.Customers = await repository.GetCustomersAsync();
-            model.Products = await repository.GetProductsAsync();
-            ViewBag.SslLive = paymentGateway.IsSslCommerzLiveConfigured;
-            ViewBag.StripeLive = paymentGateway.IsStripeLiveConfigured;
-            ViewBag.UsdRate = paymentGateway.UsdExchangeRate;
-            return View(model);
-        }
+            return await PosView(model);
 
-        int? userId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
+        var userId = User.GetUserId();
         var baseUrl = $"{Request.Scheme}://{Request.Host}";
 
         try
@@ -87,39 +80,25 @@ public class SalesController(IStoreRepository repository, IPaymentGatewayService
                 : null;
 
             // 2. Real SSLCommerz Sandbox API (Local Mobile Banking: bKash, Rocket, Nagad, Local Cards)
-            if (method == PaymentMethod.SSLCommerz)
-            {
-                var init = await paymentGateway.InitiateSslCommerzSandboxAsync(
-                    saleId, invoice, totalBdt, channel, customer, baseUrl);
-                if (!init.Success)
-                {
-                    await repository.MarkSaleFailedAsync(saleId, SaleStatus.Cancelled);
-                    TempData["Error"] = init.ErrorMessage ?? "Could not initialize SSLCommerz payment.";
-                    return RedirectToAction("Create");
-                }
-                return Redirect(init.RedirectUrl);
-            }
+            var (init, fallbackError) = method == PaymentMethod.SSLCommerz
+                ? (await paymentGateway.InitiateSslCommerzSandboxAsync(saleId, invoice, totalBdt, channel, customer, baseUrl),
+                   "Could not initialize SSLCommerz payment.")
+                // 3. Real Stripe Test Checkout API (International Card Payments in USD)
+                : (await paymentGateway.InitiateStripeSandboxAsync(saleId, invoice, totalBdt, customer, baseUrl),
+                   "Could not initialize Stripe Checkout.");
 
-            // 3. Real Stripe Test Checkout API (International Card Payments in USD)
-            var stripeInit = await paymentGateway.InitiateStripeSandboxAsync(
-                saleId, invoice, totalBdt, customer, baseUrl);
-            if (!stripeInit.Success)
+            if (!init.Success)
             {
                 await repository.MarkSaleFailedAsync(saleId, SaleStatus.Cancelled);
-                TempData["Error"] = stripeInit.ErrorMessage ?? "Could not initialize Stripe Checkout.";
+                TempData["Error"] = init.ErrorMessage ?? fallbackError;
                 return RedirectToAction("Create");
             }
-            return Redirect(stripeInit.RedirectUrl);
+            return Redirect(init.RedirectUrl);
         }
         catch (Exception ex)
         {
             TempData["Error"] = ex.Message;
-            model.Customers = await repository.GetCustomersAsync();
-            model.Products = await repository.GetProductsAsync();
-            ViewBag.SslLive = paymentGateway.IsSslCommerzLiveConfigured;
-            ViewBag.StripeLive = paymentGateway.IsStripeLiveConfigured;
-            ViewBag.UsdRate = paymentGateway.UsdExchangeRate;
-            return View(model);
+            return await PosView(model);
         }
     }
 

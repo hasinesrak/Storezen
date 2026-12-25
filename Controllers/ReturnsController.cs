@@ -15,30 +15,25 @@ public class ReturnsController(IStoreRepository repository) : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Create()
-    {
-        var vm = new CreateReturnViewModel
-        {
-            Sales = (await repository.GetSalesAsync()).Where(s => s.PaymentStatus == PaymentStatus.Paid).ToList(),
-            Products = await repository.GetProductsAsync()
-        };
-        return View(vm);
-    }
+    public async Task<IActionResult> Create() => View(await WithLookupsAsync(new CreateReturnViewModel()));
 
     [HttpPost]
     public async Task<IActionResult> Create(CreateReturnViewModel model)
     {
         if (!ModelState.IsValid)
-        {
-            model.Sales = (await repository.GetSalesAsync()).Where(s => s.PaymentStatus == PaymentStatus.Paid).ToList();
-            model.Products = await repository.GetProductsAsync();
-            return View(model);
-        }
+            return View(await WithLookupsAsync(model));
 
         await repository.CreateReturnAsync(model);
         TempData["Success"] = model.RestockItem
             ? "Return & refund processed and item restocked into inventory."
             : "Return & refund processed (item not restocked).";
         return RedirectToAction("Index");
+    }
+
+    private async Task<CreateReturnViewModel> WithLookupsAsync(CreateReturnViewModel model)
+    {
+        model.Sales = (await repository.GetSalesAsync()).Where(s => s.PaymentStatus == PaymentStatus.Paid).ToList();
+        model.Products = await repository.GetProductsAsync();
+        return model;
     }
 }
