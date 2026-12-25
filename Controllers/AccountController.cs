@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Storezen.Infrastructure;
 using Storezen.Models;
 using Storezen.Services;
 
@@ -156,8 +157,7 @@ public class AccountController(IStoreRepository repository, IPaymentGatewayServi
         return RedirectToAction("Users");
     }
 
-    private int? GetCurrentUserId() =>
-        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
+    private int? GetCurrentUserId() => User.GetUserId();
 
     private async Task<User?> GetActiveUserAsync()
     {
